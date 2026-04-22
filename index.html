@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>우리 식당 주문 시스템</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, 'Noto Sans KR', sans-serif; background: #f7f5f2; color: #1a1a1a; min-height: 100vh; }
+
+/* 탭 바 */
+.tab-bar { display: flex; background: #fff; border-bottom: 1px solid #e8e2d9; position: sticky; top: 0; z-index: 100; }
+.tab-btn { flex: 1; padding: 14px 8px; background: none; border: none; border-bottom: 3px solid transparent; font-size: 13px; font-weight: 500; color: #888; cursor: pointer; transition: all 0.2s; }
+.tab-btn.active { color: #c94c1a; border-bottom-color: #c94c1a; }
+
+/* 헤더 */
+.header { background: #c94c1a; color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 16px; font-weight: 600; }
+.header-sub { font-size: 12px; opacity: 0.8; }
+
+/* 뷰 패널 */
+.view { display: none; }
+.view.active { display: block; }
+
+/* 카테고리 탭 */
+.cat-scroll { display: flex; gap: 8px; padding: 12px 16px; overflow-x: auto; background: #fff; border-bottom: 1px solid #f0ebe4; }
+.cat-scroll::-webkit-scrollbar { display: none; }
+.cat-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid #ddd; background: none; font-size: 13px; color: #666; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: all 0.2s; }
+.cat-btn.active { background: #c94c1a; color: #fff; border-color: #c94c1a; }
+
+/* 메뉴 그리드 */
+.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
+.menu-card { background: #fff; border-radius: 12px; padding: 14px; border: 1px solid #f0ebe4; transition: transform 0.1s; }
+.menu-card:active { transform: scale(0.98); }
+.menu-card.sold-out { opacity: 0.5; }
+.menu-emoji { font-size: 32px; text-align: center; margin-bottom: 8px; }
+.menu-name { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+.menu-desc { font-size: 11px; color: #999; margin-bottom: 10px; min-height: 28px; line-height: 1.4; }
+.menu-footer { display: flex; align-items: center; justify-content: space-between; }
+.menu-price { font-size: 14px; font-weight: 700; color: #c94c1a; }
+.add-btn { padding: 5px 12px; border-radius: 8px; border: 1.5px solid #c94c1a; background: none; color: #c94c1a; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+.add-btn:active { background: #c94c1a; color: #fff; }
+.sold-out-txt { font-size: 12px; color: #bbb; }
+
+/* 테이블 선택 */
+.table-bar { background: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f0ebe4; }
+.table-label { font-size: 14px; font-weight: 600; }
+.table-select { padding: 7px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; background: #fff; color: #1a1a1a; }
+
+/* 장바구니 하단 바 */
+.cart-bar { position: sticky; bottom: 0; background: #fff; padding: 12px 16px; border-top: 1px solid #f0ebe4; }
+.cart-bar-btn { width: 100%; padding: 14px; background: #c94c1a; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+.cart-bar-btn:active { background: #a33d14; }
+
+/* 장바구니 뷰 */
+.cart-header { background: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #f0ebe4; }
+.back-btn { padding: 6px 12px; border: 1px solid #ddd; border-radius: 8px; background: none; font-size: 13px; cursor: pointer; }
+.cart-title { font-size: 16px; font-weight: 700; }
+.cart-list { padding: 12px 16px; }
+.cart-item { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #f7f5f2; }
+.cart-item-info { flex: 1; }
+.cart-item-name { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+.cart-item-price { font-size: 13px; color: #999; }
+.qty-control { display: flex; align-items: center; gap: 10px; }
+.qty-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #ddd; background: none; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #333; }
+.qty-num { font-size: 15px; font-weight: 700; min-width: 20px; text-align: center; }
+.cart-item-total { font-size: 14px; font-weight: 700; min-width: 72px; text-align: right; }
+.cart-footer { padding: 16px; border-top: 1px solid #f0ebe4; background: #fff; position: sticky; bottom: 0; }
+.cart-total-row { display: flex; justify-content: space-between; margin-bottom: 14px; font-size: 16px; font-weight: 700; }
+.cart-total-price { color: #c94c1a; }
+.order-btn { width: 100%; padding: 16px; background: #c94c1a; color: #fff; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.order-btn:disabled { background: #ccc; cursor: default; }
+.empty-cart { text-align: center; padding: 60px 20px; color: #bbb; font-size: 15px; }
+
+/* 주방 화면 */
+.kitchen-header { background: #fff; padding: 14px 16px; border-bottom: 1px solid #f0ebe4; }
+.kitchen-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 12px; }
+.stat-card { background: #fff; border-radius: 10px; padding: 12px; text-align: center; border: 1px solid #f0ebe4; }
+.stat-num { font-size: 28px; font-weight: 700; }
+.stat-num.pending { color: #e67e22; }
+.stat-num.preparing { color: #2980b9; }
+.stat-num.done { color: #27ae60; }
+.stat-label { font-size: 11px; color: #999; margin-top: 2px; }
+.order-list { padding: 0 12px 80px; }
+.order-card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 10px; border: 1px solid #f0ebe4; }
+.order-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.order-num { font-size: 16px; font-weight: 700; }
+.order-time { font-size: 12px; color: #999; }
+.status-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+.status-pending { background: #fef3e2; color: #e67e22; }
+.status-preparing { background: #ebf5fb; color: #2980b9; }
+.status-done { background: #eafaf1; color: #27ae60; }
+.order-items { border-top: 1px solid #f7f5f2; padding-top: 10px; margin-bottom: 12px; }
+.order-item-row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+.order-total-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; padding-top: 8px; border-top: 1px solid #f7f5f2; margin-top: 4px; }
+.order-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.action-btn { padding: 8px 16px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+.action-btn:active { opacity: 0.8; }
+.btn-start { background: #c94c1a; color: #fff; }
+.btn-done { background: #27ae60; color: #fff; }
+.btn-print { background: #f7f5f2; color: #555; border: 1px solid #ddd; }
+.no-orders { text-align: center; padding: 60px 20px; color: #bbb; font-size: 15px; }
+.section-title { font-size: 12px; font-weight: 600; color: #999; padding: 12px 12px 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* 메뉴 관리 */
+.admin-section { padding: 12px; }
+.admin-form-card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; border: 1px solid #f0ebe4; }
+.form-title { font-size: 14px; font-weight: 700; margin-bottom: 14px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.form-group { margin-bottom: 10px; }
+.form-label { display: block; font-size: 12px; color: #888; margin-bottom: 5px; font-weight: 500; }
+.form-input { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; color: #1a1a1a; background: #fff; }
+.form-input:focus { outline: none; border-color: #c94c1a; }
+.form-actions { display: flex; gap: 8px; }
+.btn-add { padding: 9px 20px; background: #c94c1a; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.btn-cancel { padding: 9px 16px; background: none; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; cursor: pointer; color: #666; }
+.menu-item-row { background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; border: 1px solid #f0ebe4; }
+.item-emoji-sm { font-size: 22px; }
+.item-info { flex: 1; }
+.item-name { font-size: 14px; font-weight: 600; }
+.item-meta { font-size: 12px; color: #c94c1a; margin-top: 2px; }
+.item-actions { display: flex; align-items: center; gap: 8px; }
+.avail-toggle { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #888; cursor: pointer; }
+.avail-check { width: auto; }
+.btn-edit-sm { padding: 5px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 12px; background: none; cursor: pointer; color: #555; }
+.btn-del-sm { padding: 5px 10px; border: 1px solid #ffcdd2; border-radius: 6px; font-size: 12px; background: none; cursor: pointer; color: #e53935; }
+
+/* 연결 상태 */
+.conn-status { text-align: center; padding: 8px; font-size: 12px; }
+.conn-ok { color: #27ae60; }
+.conn-err { color: #e53935; }
+
+/* 로딩 */
+.loading { text-align: center; padding: 40px; color: #bbb; }
+
+/* 알림 토스트 */
+.toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; padding: 12px 24px; border-radius: 24px; font-size: 14px; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- 헤더 -->
+<div class="header">
+  <div>
+    <h1>🍽️ 우리 식당 주문 시스템</h1>
+  </div>
+  <div id="conn-indicator" class="header-sub">연결 중...</div>
+</div>
+
+<!-- 탭 바 -->
+<div class="tab-bar">
+  <button class="tab-btn active" id="tab0" onclick="switchTab(0)">고객 주문</button>
+  <button class="tab-btn" id="tab1" onclick="switchTab(1)">주방 화면 <span id="pending-count"></span></button>
+  <button class="tab-btn" id="tab2" onclick="switchTab(2)">메뉴 관리</button>
+</div>
+
+<!-- ===== 고객 주문 뷰 ===== -->
+<div class="view active" id="view0">
+  <!-- 테이블 선택 -->
+  <div class="table-bar">
+    <span class="table-label">테이블 번호</span>
+    <select class="table-select" id="table-select" onchange="tableNum=+this.value">
+      <!-- JS로 생성 -->
+    </select>
+  </div>
+
+  <!-- 장바구니 뷰 / 메뉴 뷰 (토글) -->
+  <div id="menu-view">
+    <div class="cat-scroll" id="cat-scroll"></div>
+    <div class="menu-grid" id="menu-grid">
+      <div class="loading">메뉴 불러오는 중...</div>
+    </div>
+  </div>
+
+  <div id="cart-view" style="display:none;">
+    <div class="cart-header">
+      <button class="back-btn" onclick="showCartView(false)">← 메뉴로</button>
+      <span class="cart-title">장바구니</span>
+      <span style="font-size:13px;color:#999;" id="cart-table-label"></span>
+    </div>
+    <div class="cart-list" id="cart-list"></div>
+    <div class="cart-footer">
+      <div class="cart-total-row">
+        <span>합계</span>
+        <span class="cart-total-price" id="cart-total">0원</span>
+      </div>
+      <button class="order-btn" id="order-btn" onclick="submitOrder()">주문하기</button>
+    </div>
+  </div>
+
+  <div id="cart-bar-wrap" style="display:none;">
+    <div class="cart-bar">
+      <button class="cart-bar-btn" onclick="showCartView(true)" id="cart-bar-btn">장바구니 보기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 주방 화면 뷰 ===== -->
+<div class="view" id="view1">
+  <div class="kitchen-stats">
+    <div class="stat-card"><div class="stat-num pending" id="stat-pending">0</div><div class="stat-label">대기</div></div>
+    <div class="stat-card"><div class="stat-num preparing" id="stat-preparing">0</div><div class="stat-label">준비중</div></div>
+    <div class="stat-card"><div class="stat-num done" id="stat-done">0</div><div class="stat-label">완료</div></div>
+  </div>
+  <div id="order-list">
+    <div class="no-orders">접수된 주문이 없습니다</div>
+  </div>
+</div>
+
+<!-- ===== 메뉴 관리 뷰 ===== -->
+<div class="view" id="view2">
+  <div class="admin-section">
+    <div class="admin-form-card">
+      <div class="form-title" id="form-title">새 메뉴 추가</div>
+      <input type="hidden" id="edit-id">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">메뉴 이름 *</label>
+          <input class="form-input" id="f-name" placeholder="삼겹살">
+        </div>
+        <div class="form-group">
+          <label class="form-label">가격 (원) *</label>
+          <input class="form-input" id="f-price" type="number" placeholder="15000">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">카테고리</label>
+          <select class="form-input" id="f-cat">
+            <option>메인</option>
+            <option>찌개</option>
+            <option>사이드</option>
+            <option>음료</option>
+            <option>기타</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">설명</label>
+          <input class="form-input" id="f-desc" placeholder="간단한 설명">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn-add" onclick="saveMenuItem()" id="save-btn">추가</button>
+        <button class="btn-cancel" id="cancel-btn" onclick="cancelEdit()" style="display:none;">취소</button>
+      </div>
+    </div>
+
+    <div id="admin-menu-list">
+      <div class="loading">메뉴 불러오는 중...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+// ===== Firebase 초기화 =====
+const firebaseConfig = {
+  apiKey: "AIzaSyB3cvrfglbZr81_e44hLNSHLKRdkPI3yVg",
+  authDomain: "my-restaurant-4ee80.firebaseapp.com",
+  databaseURL: "https://my-restaurant-4ee80-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "my-restaurant-4ee80",
+  storageBucket: "my-restaurant-4ee80.firebasestorage.app",
+  messagingSenderId: "1011873386093",
+  appId: "1:1011873386093:web:e1e2f1fe1d328bcd457964"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ===== 상태 =====
+let menu = {};
+let orders = {};
+let cart = [];
+let tableNum = 1;
+let selCat = '전체';
+let curTab = 0;
+let orderCounter = 1;
+
+// ===== 기본 메뉴 데이터 =====
+const DEFAULT_MENU = {
+  m1: { name:'삼겹살', price:18000, cat:'메인', desc:'국내산 신선 삼겹살 200g', avail:true },
+  m2: { name:'갈비찜', price:28000, cat:'메인', desc:'부드러운 LA 갈비찜', avail:true },
+  m3: { name:'불고기', price:16000, cat:'메인', desc:'달콤한 양념 불고기', avail:true },
+  m4: { name:'순두부찌개', price:9000, cat:'찌개', desc:'얼큰한 순두부찌개', avail:true },
+  m5: { name:'된장찌개', price:8000, cat:'찌개', desc:'구수한 된장찌개', avail:true },
+  m6: { name:'공깃밥', price:1000, cat:'사이드', desc:'따뜻한 공깃밥', avail:true },
+  m7: { name:'묵은지 김치', price:2000, cat:'사이드', desc:'직접 담근 묵은지', avail:true },
+  m8: { name:'소주', price:5000, cat:'음료', desc:'참이슬 소주', avail:true },
+  m9: { name:'생맥주', price:5000, cat:'음료', desc:'시원한 생맥주', avail:true },
+  m10: { name:'사이다', price:2000, cat:'음료', desc:'칠성사이다', avail:true }
+};
+
+const CAT_EMOJI = { 메인:'🥩', 찌개:'🍲', 사이드:'🍚', 음료:'🥤', 기타:'🍽️' };
+
+// ===== 테이블 선택 초기화 =====
+const sel = document.getElementById('table-select');
+for (let i = 1; i <= 30; i++) {
+  const opt = document.createElement('option');
+  opt.value = i; opt.textContent = i + '번 테이블';
+  sel.appendChild(opt);
+}
+
+// ===== Firebase 연결 상태 =====
+db.ref('.info/connected').on('value', snap => {
+  const conn = snap.val();
+  document.getElementById('conn-indicator').textContent = conn ? '🟢 연결됨' : '🔴 오프라인';
+});
+
+// ===== 메뉴 로드 및 실시간 동기화 =====
+db.ref('menu').on('value', snap => {
+  const data = snap.val();
+  if (!data) {
+    db.ref('menu').set(DEFAULT_MENU);
+    menu = { ...DEFAULT_MENU };
+  } else {
+    menu = data;
+  }
+  renderMenu();
+  renderAdminMenu();
+});
+
+// ===== 주문 로드 및 실시간 동기화 =====
+db.ref('orders').on('value', snap => {
+  orders = snap.val() || {};
+  const nums = Object.values(orders).map(o => o.num || 0);
+  orderCounter = nums.length > 0 ? Math.max(...nums) + 1 : 1;
+  renderKitchen();
+  updatePendingBadge();
+});
+
+// ===== 탭 전환 =====
+function switchTab(n) {
+  curTab = n;
+  [0,1,2].forEach(i => {
+    document.getElementById('tab'+i).className = 'tab-btn' + (i===n?' active':'');
+    document.getElementById('view'+i).className = 'view' + (i===n?' active':'');
+  });
+}
+
+// ===== 대기 주문 배지 =====
+function updatePendingBadge() {
+  const cnt = Object.values(orders).filter(o => o.status !== 'done').length;
+  const el = document.getElementById('pending-count');
+  el.textContent = cnt > 0 ? `(${cnt})` : '';
+  el.style.color = '#c94c1a';
+}
+
+// ===== 토스트 메시지 =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ===== 메뉴 렌더링 =====
+function renderMenu() {
+  const menuArr = Object.entries(menu).map(([id, item]) => ({ id, ...item }));
+  const cats = ['전체', ...new Set(menuArr.map(m => m.cat))];
+
+  // 카테고리 탭
+  const catScroll = document.getElementById('cat-scroll');
+  catScroll.innerHTML = cats.map(c =>
+    `<button class="cat-btn ${selCat===c?'active':''}" onclick="selCat='${c}';renderMenu()">${c}</button>`
+  ).join('');
+
+  // 메뉴 카드
+  const filtered = selCat === '전체' ? menuArr : menuArr.filter(m => m.cat === selCat);
+  const grid = document.getElementById('menu-grid');
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="loading">메뉴가 없습니다</div>';
+    return;
+  }
+  grid.innerHTML = filtered.map(item => `
+    <div class="menu-card ${!item.avail?'sold-out':''}">
+      <div class="menu-emoji">${CAT_EMOJI[item.cat]||'🍽️'}</div>
+      <div class="menu-name">${item.name}</div>
+      <div class="menu-desc">${item.desc||''}</div>
+      <div class="menu-footer">
+        <span class="menu-price">${item.price.toLocaleString()}원</span>
+        ${item.avail
+          ? `<button class="add-btn" onclick="addToCart('${item.id}')">담기</button>`
+          : `<span class="sold-out-txt">품절</span>`}
+      </div>
+    </div>
+  `).join('');
+
+  updateCartBar();
+}
+
+// ===== 장바구니 =====
+function addToCart(id) {
+  const item = menu[id];
+  if (!item || !item.avail) return;
+  const ex = cart.find(c => c.id === id);
+  if (ex) ex.qty++;
+  else cart.push({ id, name: item.name, price: item.price, qty: 1 });
+  showToast(`${item.name} 담았어요!`);
+  updateCartBar();
+  renderCartView();
+}
+
+function changeQty(id, delta) {
+  const idx = cart.findIndex(c => c.id === id);
+  if (idx < 0) return;
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  updateCartBar();
+  renderCartView();
+}
+
+function updateCartBar() {
+  const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+  const cnt = cart.reduce((s, c) => s + c.qty, 0);
+  const wrap = document.getElementById('cart-bar-wrap');
+  const btn = document.getElementById('cart-bar-btn');
+  if (cnt > 0) {
+    wrap.style.display = 'block';
+    btn.textContent = `🛒 장바구니 ${cnt}개 · ${total.toLocaleString()}원`;
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+function showCartView(show) {
+  document.getElementById('menu-view').style.display = show ? 'none' : 'block';
+  document.getElementById('cart-view').style.display = show ? 'block' : 'none';
+  document.getElementById('cart-bar-wrap').style.display = show ? 'none' : (cart.length ? 'block' : 'none');
+  if (show) renderCartView();
+}
+
+function renderCartView() {
+  const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
+  document.getElementById('cart-table-label').textContent = tableNum + '번 테이블';
+  document.getElementById('cart-total').textContent = total.toLocaleString() + '원';
+  document.getElementById('order-btn').disabled = cart.length === 0;
+
+  const list = document.getElementById('cart-list');
+  if (!cart.length) {
+    list.innerHTML = '<div class="empty-cart">장바구니가 비어있어요</div>';
+    return;
+  }
+  list.innerHTML = cart.map(c => `
+    <div class="cart-item">
+      <div class="cart-item-info">
+        <div class="cart-item-name">${c.name}</div>
+        <div class="cart-item-price">${c.price.toLocaleString()}원/개</div>
+      </div>
+      <div class="qty-control">
+        <button class="qty-btn" onclick="changeQty('${c.id}',-1)">−</button>
+        <span class="qty-num">${c.qty}</span>
+        <button class="qty-btn" onclick="changeQty('${c.id}',1)">+</button>
+      </div>
+      <div class="cart-item-total">${(c.price*c.qty).toLocaleString()}원</div>
+    </div>
+  `).join('');
+}
+
+// ===== 주문 제출 =====
+function submitOrder() {
+  if (!cart.length) return;
+  const orderId = 'ord_' + Date.now();
+  const order = {
+    num: orderCounter,
+    table: tableNum,
+    items: cart,
+    total: cart.reduce((s, c) => s + c.price * c.qty, 0),
+    status: 'pending',
+    time: new Date().toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit' }),
+    createdAt: Date.now()
+  };
+  db.ref('orders/' + orderId).set(order)
+    .then(() => {
+      cart = [];
+      showCartView(false);
+      updateCartBar();
+      showToast(`${tableNum}번 테이블 주문 완료! 🎉`);
+    })
+    .catch(() => showToast('주문 실패. 다시 시도해주세요.'));
+}
+
+// ===== 주방 화면 =====
+function renderKitchen() {
+  const allOrders = Object.entries(orders).map(([id, o]) => ({ id, ...o }))
+    .sort((a, b) => (a.createdAt||0) - (b.createdAt||0));
+
+  const pending = allOrders.filter(o => o.status === 'pending');
+  const preparing = allOrders.filter(o => o.status === 'preparing');
+  const done = allOrders.filter(o => o.status === 'done').reverse().slice(0, 5);
+
+  document.getElementById('stat-pending').textContent = pending.length;
+  document.getElementById('stat-preparing').textContent = preparing.length;
+  document.getElementById('stat-done').textContent = allOrders.filter(o => o.status === 'done').length;
+
+  const container = document.getElementById('order-list');
+  if (!allOrders.length) {
+    container.innerHTML = '<div class="no-orders">접수된 주문이 없습니다 🍽️</div>';
+    return;
+  }
+
+  let html = '';
+  if (pending.length) {
+    html += `<div class="section-title">🔴 대기 주문</div>`;
+    html += pending.map(orderCard).join('');
+  }
+  if (preparing.length) {
+    html += `<div class="section-title">🔵 준비중</div>`;
+    html += preparing.map(orderCard).join('');
+  }
+  if (done.length) {
+    html += `<div class="section-title">✅ 최근 완료</div>`;
+    html += done.map(orderCard).join('');
+  }
+  container.innerHTML = html;
+}
+
+function orderCard(o) {
+  const statusText = { pending:'대기중', preparing:'준비중', done:'완료' }[o.status];
+  const statusClass = 'status-' + o.status;
+  return `
+    <div class="order-card">
+      <div class="order-card-header">
+        <div>
+          <span class="order-num">#${o.num} · ${o.table}번 테이블</span>
+          <span class="status-badge ${statusClass}" style="margin-left:8px;">${statusText}</span>
+        </div>
+        <span class="order-time">${o.time}</span>
+      </div>
+      <div class="order-items">
+        ${o.items.map(i => `
+          <div class="order-item-row">
+            <span>${i.name} × ${i.qty}</span>
+            <span>${(i.price*i.qty).toLocaleString()}원</span>
+          </div>
+        `).join('')}
+        <div class="order-total-row">
+          <span>합계</span>
+          <span>${o.total.toLocaleString()}원</span>
+        </div>
+      </div>
+      <div class="order-actions">
+        ${o.status==='pending' ? `<button class="action-btn btn-start" onclick="updateOrderStatus('${o.id}','preparing')">준비 시작</button>` : ''}
+        ${o.status==='preparing' ? `<button class="action-btn btn-done" onclick="updateOrderStatus('${o.id}','done')">제공 완료</button>` : ''}
+        <button class="action-btn btn-print" onclick="printReceipt('${o.id}')">🖨️ 영수증</button>
+      </div>
+    </div>
+  `;
+}
+
+function updateOrderStatus(id, status) {
+  db.ref('orders/' + id + '/status').set(status)
+    .then(() => showToast(status === 'preparing' ? '준비 시작!' : '제공 완료!'))
+    .catch(() => showToast('오류가 발생했어요.'));
+}
+
+// ===== 영수증 출력 =====
+function printReceipt(id) {
+  const o = { id, ...orders[id] };
+  if (!o) return;
+  const w = window.open('', '_blank', 'width=380,height=600');
+  if (!w) { showToast('팝업 차단을 해제해주세요'); return; }
+  w.document.write(`
+    <html><head><title>영수증</title>
+    <style>
+      body { font-family: monospace; font-size: 14px; padding: 20px; max-width: 280px; margin: 0 auto; }
+      h2 { text-align: center; margin-bottom: 10px; font-size: 18px; }
+      hr { border: none; border-top: 1px dashed #999; margin: 10px 0; }
+      .row { display: flex; justify-content: space-between; margin: 4px 0; }
+      .total { font-weight: bold; font-size: 16px; }
+      .thanks { text-align: center; margin-top: 20px; font-size: 13px; }
+    </style></head><body>
+    <h2>영 수 증</h2>
+    <hr>
+    <div class="row"><span>주문번호</span><span>#${o.num}</span></div>
+    <div class="row"><span>테이블</span><span>${o.table}번</span></div>
+    <div class="row"><span>주문시간</span><span>${o.time}</span></div>
+    <hr>
+    ${o.items.map(i=>`<div class="row"><span>${i.name} ×${i.qty}</span><span>${(i.price*i.qty).toLocaleString()}원</span></div>`).join('')}
+    <hr>
+    <div class="row total"><span>합계</span><span>${o.total.toLocaleString()}원</span></div>
+    <div class="thanks">감사합니다! 🙏<br>또 방문해 주세요</div>
+    </body></html>
+  `);
+  w.document.close();
+  setTimeout(() => { w.print(); }, 400);
+}
+
+// ===== 메뉴 관리 =====
+function renderAdminMenu() {
+  const menuArr = Object.entries(menu).map(([id, item]) => ({ id, ...item }));
+  const list = document.getElementById('admin-menu-list');
+  if (!menuArr.length) {
+    list.innerHTML = '<div class="loading">등록된 메뉴가 없습니다</div>';
+    return;
+  }
+  list.innerHTML = menuArr.map(item => `
+    <div class="menu-item-row">
+      <span class="item-emoji-sm">${CAT_EMOJI[item.cat]||'🍽️'}</span>
+      <div class="item-info">
+        <div class="item-name">${item.name} <span style="font-size:11px;color:#aaa;font-weight:400;">${item.cat}</span></div>
+        <div class="item-meta">${item.price.toLocaleString()}원</div>
+      </div>
+      <div class="item-actions">
+        <label class="avail-toggle">
+          <input class="avail-check" type="checkbox" ${item.avail?'checked':''} onchange="toggleAvail('${item.id}',this.checked)">
+          판매중
+        </label>
+        <button class="btn-edit-sm" onclick="startEdit('${item.id}')">수정</button>
+        <button class="btn-del-sm" onclick="deleteItem('${item.id}')">삭제</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function saveMenuItem() {
+  const name = document.getElementById('f-name').value.trim();
+  const price = parseInt(document.getElementById('f-price').value);
+  const cat = document.getElementById('f-cat').value;
+  const desc = document.getElementById('f-desc').value.trim();
+  const editId = document.getElementById('edit-id').value;
+
+  if (!name || !price) { showToast('이름과 가격은 필수입니다'); return; }
+
+  const itemData = { name, price, cat, desc, avail: true };
+  const id = editId || ('m' + Date.now());
+
+  db.ref('menu/' + id).set(editId ? { ...menu[editId], name, price, cat, desc } : itemData)
+    .then(() => {
+      showToast(editId ? '수정 완료!' : '메뉴 추가 완료!');
+      cancelEdit();
+    })
+    .catch(() => showToast('저장 실패. 다시 시도해주세요.'));
+}
+
+function startEdit(id) {
+  const item = menu[id];
+  if (!item) return;
+  document.getElementById('edit-id').value = id;
+  document.getElementById('f-name').value = item.name;
+  document.getElementById('f-price').value = item.price;
+  document.getElementById('f-cat').value = item.cat;
+  document.getElementById('f-desc').value = item.desc || '';
+  document.getElementById('form-title').textContent = '메뉴 수정';
+  document.getElementById('save-btn').textContent = '저장';
+  document.getElementById('cancel-btn').style.display = 'inline-block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function cancelEdit() {
+  document.getElementById('edit-id').value = '';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-price').value = '';
+  document.getElementById('f-desc').value = '';
+  document.getElementById('form-title').textContent = '새 메뉴 추가';
+  document.getElementById('save-btn').textContent = '추가';
+  document.getElementById('cancel-btn').style.display = 'none';
+}
+
+function toggleAvail(id, val) {
+  db.ref('menu/' + id + '/avail').set(val);
+}
+
+function deleteItem(id) {
+  if (!confirm('이 메뉴를 삭제하시겠습니까?')) return;
+  db.ref('menu/' + id).remove()
+    .then(() => showToast('삭제되었습니다'))
+    .catch(() => showToast('삭제 실패'));
+}
+</script>
+</body>
+</html>
